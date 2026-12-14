@@ -31,7 +31,7 @@ const ts = (x) => Date.parse(x) / 1000;
 const nk = (k, v) => v == null ? '–' : `<span data-k="${esc(k)}" data-v="${v}">${N(v)}</span>`;
 const NV = new Map(), rm = matchMedia('(prefers-reduced-motion: reduce)');
 function roll() {
-  document.querySelectorAll('[data-k]').forEach((el) => {
+  document.querySelectorAll('span[data-k][data-v]').forEach((el) => {
     const k = el.dataset.k, v = +el.dataset.v, o = NV.get(k);
     NV.set(k, v);
     if (o == null || o === v || rm.matches) return;
@@ -443,7 +443,7 @@ function bdset(el) {
   const { k, id, m, s: st } = el.dataset, o = location.origin;
   const src = m === 'card' ? `${o}/badge/card/${encodeURIComponent(id)}.svg${st !== 'dark' ? `?s=${st}` : ''}` : `${o}/badge/${k}/${encodeURIComponent(id)}.svg${[m && `m=${m}`, st !== 'dark' && `s=${st}`].filter(Boolean).map((x, i) => (i ? '&' : '?') + x).join('')}`;
   const ln = `${o}/${k === 'u' ? 'u' : 'app'}/${encodeURIComponent(id)}`;
-  el.querySelector('img').src = src;
+  if (el.querySelector('img').src !== src) el.querySelector('img').src = src;
   el.querySelector('[data-cp]').dataset.cp = `[![${k === 'u' ? 'ArtCraft contributions' : ap(id)[0]}](${src})](${ln})`;
   el.querySelector('img').className = m === 'card' ? 'cd' : '';
 }
