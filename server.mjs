@@ -145,7 +145,7 @@ async function dl() {
   db.dl = out; dt0 = Date.now(); dirty = 1;
 }
 
-const PF = 'number title createdAt mergedAt closedAt updatedAt mergedBy{login} author{__typename login ...on User{databaseId}}';
+const PF = 'number title createdAt mergedAt closedAt updatedAt mergedBy{__typename login} author{__typename login ...on User{databaseId}}';
 const PQ = `query($o:String!,$r:String!,$a:String){repository(owner:$o,name:$r){pullRequests(first:100,after:$a,orderBy:{field:UPDATED_AT,direction:DESC}){pageInfo{hasNextPage endCursor}nodes{${PF} reviews(first:30){nodes{author{__typename login} submittedAt state}}}}}}`;
 const RS = { APPROVED: 'A', CHANGES_REQUESTED: 'C', COMMENTED: 'R', DISMISSED: 'D' };
 const prv = (rn, q) => {
@@ -158,7 +158,7 @@ const pt = (q) => {
   if (!q.author) return null;
   if (q.author.databaseId) db.u[q.author.login] = q.author.databaseId;
   const al = q.author.__typename === 'Bot' && !/\[bot\]$/.test(q.author.login) ? q.author.login + '[bot]' : q.author.login;
-  return [al, sec(q.createdAt), sec(q.mergedAt), sec(q.closedAt), (q.title || '').slice(0, 140), (q.mergedBy && q.mergedBy.login) || ''];
+  return [al, sec(q.createdAt), sec(q.mergedAt), sec(q.closedAt), (q.title || '').slice(0, 140), (q.mergedBy && q.mergedBy.__typename !== 'Bot' && q.mergedBy.login) || ''];
 };
 let RL = { rem: 5000, reset: 0 };
 const low = () => RL.rem < 800 && Date.now() < RL.reset;
@@ -392,6 +392,8 @@ async function live() {
 }
 
 const bot = (l) => /\[bot\]$/i.test(l);
+const MBOT = new Set(['autocraft-bot', 'github-actions', 'tangency-repo-manager']);
+const mbot = (l) => bot(l) || MBOT.has(l.toLowerCase());
 const med = (a) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length & 1 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const TB = [3600, 3 * 3600, 6 * 3600, 12 * 3600, 86400, 2 * 86400, 4 * 86400, 7 * 86400, Infinity];
 const wk = (t) => Math.floor((t / 86400 + 3) / 7);
@@ -411,7 +413,7 @@ function bd(fk) {
   const ppl = new Map(), wks = new Map(), rp = rs.map((n) => ({ n, m: 0, o: 0, op: 0, c: new Set(), t: [], cm: 0, b: null }));
   const all = [];
   let tm = 0, op = 0, m1 = 0, m7 = 0, t30 = [];
-  const mb = new Map();
+  const mb = new Map(), ml = new Map();
   const np = (l, c) => { let p = ppl.get(l); if (!p) { p = { l, i: db.u[l] || 0, m: 0, o: 0, op: 0, m7: 0, m30: 0, r: {}, f: c, ls: c, t: [], cm: 0, c7: 0, c30: 0, cr: {}, b: [] }; ppl.set(l, p); } return p; };
   const CX = new Map();
   let tc = 0;
@@ -435,7 +437,7 @@ function bd(fk) {
   for (const rn of rs) {
     const R = rp[ri[rn]];
     for (const [nr, [l, c, m, x, ti, by]] of Object.entries(db.p[rn] || {})) {
-      if (by && !bot(by) && !rc.has(rn)) mb.set(by, (mb.get(by) || 0) + 1);
+      if (by && !mbot(by) && !rc.has(rn)) { mb.set(by, (mb.get(by) || 0) + 1); if (m > (ml.get(by) || 0)) ml.set(by, m); }
       if (bot(l)) continue;
       const p = np(l, c);
       p.o++; R.o++; R.c.add(l);
@@ -496,8 +498,9 @@ function bd(fk) {
     const ar = new Set([...Object.keys(p.r), ...Object.keys(p.cr)]);
     return [p.l, p.i, p.m, p.o, p.op, p.m7, p.m30, ar.size, tr[0] ? tr[0][0] : ca[0] ? ca[0][0] : '', p.f, p.ls, med(p.t), p.cm, p.b, p.m + (p.o - p.op - p.m) >= 5 ? Math.round(p.m / (p.o - p.op) * 1000) / 1000 : null, p.rv || 0];
   }).sort((a, b) => b[2] - a[2] || b[12] - a[12] || b[3] - a[3]);
-  const tn = new Set([...mb.keys(), ...db.pm].map((l) => l.toLowerCase()));
-  const team = [...new Set([...mb.keys(), ...db.pm])].map((l) => [l, db.u[l] || 0, mb.get(l) || 0, db.pm.includes(l) ? 1 : 0, ppl.has(l) ? 1 : 0]).sort((a, b) => b[2] - a[2] || b[3] - a[3]);
+  const tq = [...new Set([...[...ml].filter(([, t]) => now - t < 180 * 86400).map(([l]) => l), ...db.pm])];
+  const tn = new Set(tq.map((l) => l.toLowerCase()));
+  const team = tq.map((l) => [l, db.u[l] || 0, mb.get(l) || 0, db.pm.includes(l) ? 1 : 0, ppl.has(l) ? 1 : 0]).sort((a, b) => b[2] - a[2] || b[3] - a[3]);
   const ua = new Map(), uad = (l, t, k) => { const L = l.toLowerCase(); let m = ua.get(L); if (!m) ua.set(L, m = {}); const d = Math.floor(t / 86400); (m[d] ||= [0, 0, 0, 0])[k]++; };
   for (const rn of rs) {
     for (const [l, t] of Object.values(db.c[rn] || {})) if (!bot(l)) uad(l, t, 0);
@@ -770,7 +773,7 @@ ${bars}<text x="20" y="133" font-size="9" fill="${mu}">${xe(cm.slice(0, 3).map((
 const BV = (() => { try { return crypto.createHash('sha1').update(fs.readFileSync(path.join(W, 'app.js'))).update(fs.readFileSync(path.join(W, 'style.css'))).digest('hex').slice(0, 10); } catch { return '0'; } })();
 let IX = null;
 function ogh(p) {
-  try { IX ||= fs.readFileSync(path.join(W, 'index.html'), 'utf8'); } catch { return null; }
+  try { IX ||= fs.readFileSync(path.join(W, 'index.html'), 'utf8').replace(/\?v=\d+/g, `?v=${BV}`); } catch { return null; }
   const [, k, a, b] = p.split('/').map((x) => decodeURIComponent(x || ''));
   let t = null, d = null, im = `${B}/icons/og.png`;
   if (k === 'u' && a && S) { const i = S.lead.findIndex((r) => r[0].toLowerCase() === a.toLowerCase()); if (i >= 0) { const r = S.lead[i]; t = `${r[0]} on ArtCraft Contributors`; d = `Rank ${i + 1} of ${nfm.format(S.lead.length)}. ${nfm.format(r[2])} merged PRs and ${nfm.format(r[12])} commits across ${r[7]} Craft apps.`; im = `https://avatars.githubusercontent.com/u/${r[1]}?s=400`; } }
@@ -794,6 +797,7 @@ function file(q, s, p) {
   fs.readFile(f, (e, b) => {
     if (e) { if (!path.extname(p)) return file(q, s, '/'); return no(s); }
     const x = path.extname(f), im = /\.(woff2|png|svg)$/.test(x);
+    if (x === '.html') b = Buffer.from(String(b).replace(/\?v=\d+/g, `?v=${BV}`));
     const gz = /gzip/.test(q.headers['accept-encoding'] || '') && /\.(html|js|css|svg|txt)$/.test(x);
     s.writeHead(200, { ...SH, 'Content-Type': MT[x] || 'application/octet-stream', 'Cache-Control': im ? 'public, max-age=604800' : 'no-cache', ...(gz ? { 'Content-Encoding': 'gzip' } : {}) });
     s.end(gz ? zlib.gzipSync(b) : b);

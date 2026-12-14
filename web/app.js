@@ -199,7 +199,7 @@ function heat(M = S.heat, u = 'merged') {
 const pc0 = (x) => x == null ? '–' : Math.round(x * 100) + '%';
 const QG = { OK: ['g', 'Passed'], ERROR: ['b', 'Failed'], WARN: ['w', 'Warning'] };
 const tmt = (x) => x[17] ? `Merged ${N(x[17])} PRs, so likely has write access` : 'Public member of the storytold org';
-const TAGS = { mmexicann: '67', wanikhawar: 'Cat', ashup1: 'Ash', fredapps: 'Rich' };
+const TAGS = { mmexicann: '67', wanikhawar: 'Cat', ashup1: 'Ash', fredapps: 'Rich', yarilafox: 'bnuy' };
 const tb = (x) => (x[16] ? `<span class="st n tm" data-t="${esc(tmt(x))}">Team</span>` : '') + (TAGS[x[0].toLowerCase()] ? `<span class="st n tm">${esc(TAGS[x[0].toLowerCase()])}</span>` : '');
 const blt = (b) => !b || !b.length ? '<span class="dim">–</span>' : b.slice(0, 2).map((n) => `<span style="color:${ink(n)}">${esc(ap(n)[0])}</span>`).join(', ') + (b.length > 2 ? ` <span class="dim">+${b.length - 2}</span>` : '');
 
@@ -718,7 +718,23 @@ async function load() {
 }
 
 if (location.pathname !== '/' && !location.hash) history.replaceState(null, '', '/#' + location.pathname);
-addEventListener('hashchange', route);
+let nb = 0;
+const mo = (a, b) => {
+  if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) { a.replaceWith(b.cloneNode(true)); return; }
+  if (a.nodeType === 3) { if (a.data !== b.data) a.data = b.data; return; }
+  if (a.nodeType !== 1) return;
+  const kp = (n) => n === 'open' || n === 'value' || (a.classList.contains('bdui') && (n === 'data-m' || n === 'data-s'));
+  for (const { name, value } of b.attributes) if (!kp(name) && a.getAttribute(name) !== value) a.setAttribute(name, value);
+  for (const { name } of [...a.attributes]) if (!kp(name) && !b.hasAttribute(name)) a.removeAttribute(name);
+  if (a.matches('input,select,textarea,.bdui')) return;
+  mk(a, b);
+};
+const mk = (a, b) => {
+  const ac = [...a.childNodes], bc = [...b.childNodes];
+  for (let i = 0; i < bc.length; i++) if (i < ac.length) mo(ac[i], bc[i]); else a.appendChild(bc[i].cloneNode(true));
+  for (let i = bc.length; i < ac.length; i++) ac[i].remove();
+};
+addEventListener('hashchange', () => nb ? location.reload() : route());
 dk.addEventListener('change', route);
 (async () => {
   try { const s = await get('/api/session'); ON = s.on; ME = s.me; } catch {}
@@ -731,10 +747,10 @@ dk.addEventListener('change', route);
     bz = 1;
     try {
       const { v, b } = await get('/api/v');
-      if (BV0 && b && b !== BV0) { location.reload(); return; }
-      BV0 = b;
-      const p = location.hash.replace(/^#\/?/, '').split('/')[0];
-      if (v !== S.v && await load() && (p === '' || p === 'people' || p === 'u') && !document.querySelector('#q:focus')) { const y = scrollY; await route(); scrollTo(0, y); }
+      if (BV0 && b && b !== BV0) nb = 1;
+      else BV0 = b;
+      const [p, a] = location.hash.replace(/^#\/?/, '').split('/');
+      if (v !== S.v && await load() && (p === '' || p === 'people' || p === 'u')) { const id = seq, x = p === 'u' ? (a ? await user(decodeURIComponent(a)) : null) : p === 'people' ? people() : overview(); if (x != null && id === seq) { const t = document.createElement('template'); t.innerHTML = x; mk($('#m'), t.content); bind(); roll(); } }
     } catch {}
     bz = 0;
   }, 3000);
