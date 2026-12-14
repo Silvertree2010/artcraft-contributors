@@ -419,16 +419,17 @@ function cal(ua) {
   const f = ds.length ? Math.min(...ds) : td, w1 = Math.floor((td + 3) / 7), w0 = Math.max(w1 - 25, Math.min(Math.floor((f + 3) / 7), w1 - 15));
   const nw = w1 - w0 + 1, cs = 13, L = 30, T = 16, W = L + nw * cs, H = T + 7 * cs + 4;
   const v = (d) => (ua[d] || [0, 0, 0, 0]).reduce((a, b) => a + b, 0), mx = Math.max(1, ...ds.map(v));
-  let g = ['Mon', '', 'Wed', '', 'Fri', '', ''].map((t, i) => t ? `<text x="0" y="${T + i * cs + 10}">${t}</text>` : '').join(''), lm = -1;
+  let g = ['Mon', '', 'Wed', '', 'Fri', '', ''].map((t, i) => t ? `<text x="0" y="${T + i * cs + 10}">${t}</text>` : '').join(''), lm = -1, ml = [];
   for (let w = w0; w <= w1; w++) {
     const x = L + (w - w0) * cs, m = new Date((w * 7 - 3) * 86400000).getUTCMonth();
-    if (m !== lm) { g += `<text x="${x}" y="10">${new Date((w * 7 - 3) * 86400000).toLocaleDateString('en-GB', { month: 'short' })}</text>`; lm = m; }
+    if (m !== lm) { ml.push([w, x, new Date((w * 7 - 3) * 86400000).toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })]); lm = m; }
     for (let i = 0; i < 7; i++) {
       const d = w * 7 - 3 + i; if (d > td) break;
       const a = ua[d] || [0, 0, 0, 0], n = v(d), o = n ? .15 + .85 * Math.sqrt(n / mx) : 0;
       g += `<rect x="${x}" y="${T + i * cs}" width="${cs - 2}" height="${cs - 2}" fill="${n ? 'var(--accent)' : 'var(--sunken)'}" ${n ? `fill-opacity="${o.toFixed(2)}"` : ''} data-t="${esc(`<b>${dt(d * 86400, 1)}</b><br>${a[0]} commits, ${a[1]} PRs opened<br>${a[2]} merged, ${a[3]} reviews`)}"/>`;
     }
   }
+  g += ml.filter((l, i) => !ml[i + 1] || ml[i + 1][0] - l[0] >= 3).map(([, x, t]) => `<text x="${x}" y="10">${t}</text>`).join('');
   return `<div class="tw"><svg class="ch cal" viewBox="0 0 ${W} ${H}" style="max-width:${W * 1.7}px">${g}</svg></div>`;
 }
 const BM = { u: [['', 'Rank + merged'], ['merged', 'Merged'], ['commits', 'Commits'], ['reviews', 'Reviews'], ['streak', 'Streak'], ['apps', 'Apps'], ['card', 'Card']], app: [['', 'Downloads'], ['stars', 'Stars'], ['contributors', 'Contributors'], ['merged', 'Merged'], ['commits', 'Commits'], ['ci', 'CI']] };
