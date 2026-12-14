@@ -44,7 +44,7 @@ const sec = (t) => (t ? Math.round(Date.parse(t) / 1000) : 0);
 const okr = (r) => !r.archived && !/^placeholder-/i.test(r.name) && /craft/i.test(r.name);
 
 const ow = (n) => (db.r.find((r) => r.n === n) || {}).o || O;
-// Launcher catalog (crates/core/catalog.toml, one [[apps]] table per app) is the source of
+// Launcher catalog (getartcraft.com/launcher-catalog.toml, one [[apps]] table per app) is the source of
 // truth for app names, colors and icons, so new Craft apps show up without manual entries.
 const hx = (v) => v && '#' + v.match(/\d+/g).slice(0, 3).map((x) => (+x).toString(16).padStart(2, '0')).join('');
 const ID = path.join(D, 'icons');
@@ -61,8 +61,9 @@ async function ico(k, u, h) {
   fs.writeFileSync(f + '.tmp', b); fs.renameSync(f + '.tmp', f);
 }
 async function comm() {
-  const f = await gh('/repos/storytold/craft-launcher/contents/crates/core/catalog.toml');
-  const t = Buffer.from(f.content, 'base64').toString('utf8');
+  const r = await fetch('https://getartcraft.com/launcher-catalog.toml', { signal: AbortSignal.timeout(25000), redirect: 'error' });
+  if (!r.ok) throw new Error('launcher-catalog.toml ' + r.status);
+  const t = await r.text();
   const g = (b, k) => (b.match(new RegExp(`^${k}\\s*=\\s*(.+)$`, 'm')) || [])[1];
   const st = (v) => v && v.trim().replace(/^"|"$/g, '');
   const ap = t.split(/^\[\[apps\]\]\s*$/m).slice(1).map((b) => b.split(/^\[apps\./m)[0]).map((b) => {
@@ -163,17 +164,19 @@ const pt = (q) => {
 let RL = { rem: 5000, reset: 0 };
 const low = () => RL.rem < 800 && Date.now() < RL.reset;
 async function gql(q, v) {
-  let r;
+  let r, j;
   for (let i = 0; ; i++) {
     r = await fetch('https://api.github.com/graphql', { method: 'POST', headers: { ...hd, 'Content-Type': 'application/json' }, body: JSON.stringify({ query: q, variables: v }), signal: AbortSignal.timeout(30000) }).catch((e) => { if (i >= 2) throw e; return null; });
-    if (r && r.status < 500) break;
-    if (i >= 2) break;
+    if (r && r.status < 500) {
+      if (!r.ok) break;
+      const t = await r.text().catch(() => null);
+      try { j = JSON.parse(t ?? ""); break; } catch (e) { if (i >= 2) throw new Error('graphql truncated body (' + (t ? t.length : 0) + ' bytes)'); }
+    } else if (i >= 2) break;
     await new Promise((f) => setTimeout(f, 3000 * (i + 1)));
   }
   const rm = r.headers.get('x-ratelimit-remaining'), rs = r.headers.get('x-ratelimit-reset');
   if (rm != null) RL = { rem: +rm, reset: +rs * 1000 };
   if (!r.ok) throw new Error('graphql ' + r.status);
-  const j = await r.json();
   if (!j.data) throw new Error('graphql ' + (j.errors && j.errors[0] && j.errors[0].message));
   return j.data;
 }
